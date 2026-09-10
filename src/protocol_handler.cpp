@@ -10,6 +10,8 @@ Protocol_handler::~Protocol_handler(){
 
 }
 
+// creates a serial communcation with the cube (windows only)
+
 int Protocol_handler::open(){
     DCB cdcb;
     COMMTIMEOUTS comto;

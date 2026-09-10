@@ -10,9 +10,13 @@ Effects::~Effects(){
 
 }
 
+// Sleep function.
+
 void Effects::sleep_for(int ms){
     std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
+
+// Turn ON random LEDs on the cube that fall diagonaly through it.
 
 void Effects::meteors(){
 
@@ -52,6 +56,8 @@ void Effects::meteors(){
 
 }
 
+// Blink random LEDs in the entire cube
+
 void Effects::random_leds(){
 
     for(int x = 0; x < 8; x++){
@@ -73,6 +79,9 @@ void Effects::random_leds(){
         (*cube_ptr)[ran_x][ran_y][ran_z] = 10;
     }
 }
+
+// Fills the cube with planes falling through the Y axis.
+// After that, blinks the enitre cube.
 
 void Effects::fill_with_planes(){
 
@@ -109,6 +118,9 @@ void Effects::fill_with_planes(){
         prot->activate_cube(0);
     }
 }
+
+// Fills the cube with a 3D cross animation.
+// After that, blinks the entire cube.
 
 void Effects::cross_fill_up(){
 
