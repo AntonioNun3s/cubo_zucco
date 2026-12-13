@@ -14,7 +14,7 @@ src/
 ├── cube.cpp
 ├── protocol_handler.cpp
 ├── effect.cpp
-└── main.cpp              # entry point (currently empty — see Status below)
+└── main.cpp              # entry point: opens the serial port and loops through the effects
 ```
 
 ### `Cube`
@@ -23,7 +23,7 @@ Holds the current state of the cube as a `uint8_t leds[8][8][8]` array — one b
 
 ### `Protocol_handler`
 
-Talks to the microcontroller over a serial port using the Windows API (`CreateFile`, `WriteFile`, `ReadFile`), at 115200 baud. It defines a tiny command protocol:
+Talks to the microcontroller over a serial port using the Windows API (`CreateFileA`, `WriteFile`, `ReadFile`), at 115200 baud, 8 data bits, even parity, 1 stop bit. The port name is passed to the constructor (default `COM8`). It defines a tiny command protocol:
 
 | Command | Byte   | Meaning |
 |---------|--------|---------|
@@ -42,7 +42,9 @@ And the microcontroller answers with one of:
 | `NID`  | `0x49` | Invalid/unknown ID |
 | `TOUT` | `0x44` | Timeout |
 
-`send_cube()` implements the handshake: it sends `SNC`, waits for `MND` before it's allowed to stream the 512-byte cube buffer, then waits for `ACK` to confirm the microcontroller received it. `activate_cube()` tells the microcontroller to display the last-sent frame, and `clear_cube()` sends the clear command.
+`send_cube()` implements the handshake: it sends `SNC`, waits for `MND` before it's allowed to stream the 512-byte cube buffer, then waits for `ACK` to confirm the microcontroller received it. `activate_cube()` tells the microcontroller to display the last-sent frame, and `clear_cube()` sends the clear command; both also read the cube's answer, so it doesn't get mixed up with the next command.
+
+The port is configured so `ReadFile` returns right away even when no byte has arrived yet, so `read_answer()` keeps polling until the cube answers or the tries run out.
 
 ### `Effects`
 
@@ -61,19 +63,19 @@ Builds animations on top of a `Cube` and a `Protocol_handler`. It holds a raw po
 4. Microcontroller replies `ACK` once it has the full frame.
 5. PC sends `ATX` + `cid` to tell the microcontroller to actually display that frame.
 
-## Status
+## Building and running
 
-This is a work in progress:
+Windows only: the serial communication uses the Win32 API. With MinGW/g++:
 
-- **`main.cpp` is currently empty** — there's no entry point wiring `Cube`, `Protocol_handler` and `Effects` together yet, so the project doesn't produce a runnable program as-is.
-- **Windows-only.** `protocol_handler.h/.cpp` use the Win32 API directly (`windows.h`, `HANDLE`, `CreateFile`) for serial communication, so it won't build on Linux/macOS without porting that part (e.g. to `termios`).
-- **No build system checked in** — no `CMakeLists.txt`, Makefile, or `.vcxproj`. To compile manually with MinGW/g++ on Windows, once `main.cpp` has an entry point:
-  ```bash
-  g++ -std=c++17 -Iinclude src/*.cpp -o cubo_zucco.exe
-  ```
-- **Serial port isn't configured yet** — `Protocol_handler::port` (e.g. `"COM3"`) is never set anywhere in the code, so `open()` will fail until that's wired up (hardcoded, read from args, etc.).
+```bash
+g++ -std=c++17 -Iinclude src/*.cpp -o cubo_zucco.exe
+cubo_zucco.exe COM8
+```
 
-### Known issues to watch for
+The argument is the serial port the microcontroller is connected to (default `COM8`). The program loops through the effects forever: meteors, the 3D cross, random LEDs and the falling planes.
 
-- In `effect.h`, the random distributions `dist_pos` are defined as `uniform_int_distribution<>(0, 8)`, which can produce `8` — out of bounds for an array indexed `0`–`7`.
-- `cross_fill_up()`'s last loop (`for(int i = 0; i < 3; i++){ for(int x = 2 - i; x < 5 + i; i++){ ... } }`) increments `i` instead of `x` in the inner loop, which will loop forever instead of iterating over `x`.
+The video `20251210_083150.mp4` shows the cube running the animations.
+
+## Scope
+
+This repository is the PC side only. The firmware on the ST microcontroller that receives the frames and drives the LEDs is not part of this project.

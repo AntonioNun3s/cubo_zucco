@@ -7,14 +7,6 @@
 #include <chrono>
 #include <thread>
 
-// Int distributions for generating random effects
-
-std::random_device rd;
-std::mt19937 gen(rd());
-std::uniform_int_distribution<> dist_x_y(0, 2);
-std::uniform_int_distribution<> dist_pos_half(0, 4);
-std::uniform_int_distribution<> dist_pos(0, 8); 
-
 class Effects{
 
 public:

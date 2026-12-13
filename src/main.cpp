@@ -1,23 +1,24 @@
 #include "cube.h"
 #include "protocol_handler.h"
-#include "effects.h"
+#include "effect.h"
 
-int main(){
+// usage: cubo_zucco.exe [serial port]   (default: COM8)
+
+int main(int argc, char *argv[]){
 
     Cube cubo;
-    Protocol_handler prot;
+    Protocol_handler prot(argc > 1 ? argv[1] : "COM8");
     int res = prot.open();
 
     if(res != 0){
-        return 0;
+        return 1;
     }
     Effects efeito(&prot, &cubo);
-    uint8_t c = 0;
 
     while(1){
 
         prot.clear_cube();
-        cubo.set_leds(c);
+        cubo.clear_leds();
 
         for(int i = 0; i < 120; i++){
              efeito.sleep_for(50);
@@ -28,12 +29,12 @@ int main(){
         }
 
         prot.clear_cube();
-        cubo.set_leds(c);
+        cubo.clear_leds();
 
         efeito.cross_fill_up();
 
         prot.clear_cube();
-        cubo.set_leds(c);
+        cubo.clear_leds();
 
        for(int i = 0; i < 120; i++){
             efeito.sleep_for(25);
@@ -44,12 +45,12 @@ int main(){
         }
 
         prot.clear_cube();
-        cubo.set_leds(c);
+        cubo.clear_leds();
 
         efeito.fill_with_planes();
 
         prot.clear_cube();
-        cubo.set_leds(c);
+        cubo.clear_leds();
     }
 
     return 0;

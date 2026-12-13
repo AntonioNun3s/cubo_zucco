@@ -1,5 +1,13 @@
 #include "effect.h"
 
+// Int distributions for generating random effects
+
+static std::random_device rd;
+static std::mt19937 gen(rd());
+static std::uniform_int_distribution<> dist_x_y(0, 2);
+static std::uniform_int_distribution<> dist_pos_half(0, 4);
+static std::uniform_int_distribution<> dist_pos(0, 7); // the cube goes from 0 to 7 on each axis
+
 Effects::Effects(Protocol_handler * new_prot, Cube* new_cubo){
     prot = new_prot;
     cubo = new_cubo;
@@ -193,8 +201,8 @@ void Effects::cross_fill_up(){
 
     for(int i = 0; i < 3; i++){
         sleep_for(100);
-        for(int x = 2 - i; x < 5 + i; i++){
-            for(int y = 2 - i; y < 5 + i; i++){
+        for(int x = 2 - i; x < 5 + i; x++){
+            for(int y = 2 - i; y < 5 + i; y++){
                 for(int z = 2 - i; z < 5 + i; z++){
                     (*cube_ptr)[x][y][z] = 10;
                 }

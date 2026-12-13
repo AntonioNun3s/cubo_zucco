@@ -2,8 +2,27 @@
 #include <iostream>
 #include <cstring>
 
-Protocol_handler::Protocol_handler(){
+std::unordered_map<int, std::string> answers_name = { // used for handling the answers of the cube
+    {0x41, "ACK"},
+    {0x4E, "NAK"},
+    {0x4D, "MND"},
+    {0x49, "NID"},
+    {0x44, "TOUT"}};
+
+// gets the name of an answer to print it on the errors
+
+static std::string answer_name(int answer){
+    if(answer < 0) return "sem resposta";
+
+    auto it = answers_name.find(answer);
+    if(it == answers_name.end()) return "desconhecido";
+
+    return it->second;
+}
+
+Protocol_handler::Protocol_handler(const std::string &port_name){
     baudrate = 115200;
+    port = port_name;
 }
 
 Protocol_handler::~Protocol_handler(){
@@ -15,8 +34,10 @@ Protocol_handler::~Protocol_handler(){
 int Protocol_handler::open(){
     DCB cdcb;
     COMMTIMEOUTS comto;
-    pcom = CreateFile(
-        (const WCHAR *)port,
+    std::string device = "\\\\.\\" + port; // the \\.\ prefix is needed for COM10 and above
+
+    pcom = CreateFileA(
+        device.c_str(),
         GENERIC_READ | GENERIC_WRITE,
         0,
         NULL,
@@ -34,7 +55,7 @@ int Protocol_handler::open(){
     cdcb.BaudRate = baudrate;
     cdcb.ByteSize = 8;
     cdcb.StopBits = ONESTOPBIT;
-    cdcb.Parity = 2;
+    cdcb.Parity = EVENPARITY;
 
     if (!SetCommState(pcom, &cdcb)) {
         std::cerr << "SetCommState" << std::endl;
@@ -51,29 +72,47 @@ int Protocol_handler::open(){
     return 0;
 }
 
-int Protocol_handler::send_cube(char cid, uint (*cube_leds)[8][8][8]){
+// the port returns right away even when nothing has arrived yet (see the timeouts above),
+// so it keeps reading until the cube answers or the tries run out
+
+int Protocol_handler::read_answer(){
+
+    int tries = 10000;
+
+    do{
+        ReadFile(pcom, out, 1, &n, NULL);
+        tries--;
+
+    }while(n == 0 && tries > 0);
+
+    if(n == 0) return -1;
+
+    return (unsigned char)out[0];
+}
+
+int Protocol_handler::send_cube(char cid, uint8_t (*cube_leds)[8][8][8]){
 
     in[0] = SNC;
     in[1] = cid + CID;
 
     WriteFile(pcom, in, 2, &n, NULL);
 
-    ReadFile(pcom, out, 1, &n, NULL);
+    int answer = read_answer();
 
-    if(out[0] != MND){
+    if(answer != MND && answer != ACK){
 
-        std::cerr << "resposta invalida. codigo de erro: " << answers_name[out[0]] << std::endl;
+        std::cerr << "resposta invalida. codigo de erro: " << answer_name(answer) << std::endl;
         return 1;
     }
 
-    std::cout << "autorizado!. codigo de envio: " << answers_name[out[0]] << std::endl;
+    std::cout << "autorizado!. codigo de envio: " << answer_name(answer) << std::endl;
 
     WriteFile(pcom, cube_leds, 512, &n, NULL);
 
-    ReadFile(pcom, out, 1, &n, NULL);
+    answer = read_answer();
 
-    if(out[0] != ACK){
-        std::cerr << "nao foi possivel enviar a imagem. codigo de erro: " << answers_name[out[0]] << std::endl;
+    if(answer != ACK){
+        std::cerr << "nao foi possivel enviar a imagem. codigo de erro: " << answer_name(answer) << std::endl;
         return 2;
     }
 
@@ -89,6 +128,8 @@ void Protocol_handler::activate_cube(char cid){
     in[1] = cid + CID;
     
     WriteFile(pcom, in, 2, &n, NULL);
+
+    read_answer(); // reads the answer so it doesn't get mixed with the next command
 }
 
 void Protocol_handler::clear_cube(){
@@ -97,5 +138,7 @@ void Protocol_handler::clear_cube(){
     in[1] = CLR;
 
     WriteFile(pcom, in, 2, &n, NULL);
+
+    read_answer(); // reads the answer so it doesn't get mixed with the next command
 }
 
